@@ -1,0 +1,204 @@
+Application.java
+package com.klu;
+
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+
+@SpringBootApplication
+public class Exp7Application {
+
+    public static void main(String[] args) {
+        SpringApplication.run(Exp7Application.class, args);
+    }
+}
+
+CourseController.java
+package com.klu.controller;
+
+import com.klu.model.Course;
+import com.klu.service.CourseService;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+
+@RestController
+@RequestMapping("/courses")
+public class CourseController {
+
+    @Autowired
+    private CourseService service;
+
+    // CREATE
+    @PostMapping
+    public ResponseEntity<?> addCourse(@RequestBody Course course) {
+
+        if (course.getTitle() == null || course.getTitle().isEmpty()) {
+            return ResponseEntity
+                    .status(HttpStatus.BAD_REQUEST)
+                    .body("Course title cannot be empty");
+        }
+
+        service.addCourse(course);
+
+        return ResponseEntity
+                .status(HttpStatus.CREATED)
+                .body("Course added successfully");
+    }
+
+    @GetMapping
+    public ResponseEntity<List<Course>> getAllCourses() {
+        return ResponseEntity.ok(service.getAllCourses());
+    }
+
+    //
+    @GetMapping("/{id}")
+    public ResponseEntity<?> getCourseById(@PathVariable int id) {
+
+        return service.getCourseById(id)
+                .<ResponseEntity<?>>map(course ->
+                        ResponseEntity.ok(course))
+                .orElseGet(() ->
+                        ResponseEntity.status(HttpStatus.NOT_FOUND)
+                                .body("Course not found"));
+    }
+    @PutMapping("/{id}")
+    public ResponseEntity<?> updateCourse(@PathVariable int id,
+                                          @RequestBody Course course) {
+
+        return service.updateCourse(id, course)
+                .<ResponseEntity<?>>map(updated ->
+                        ResponseEntity.ok("Course updated successfully"))
+                .orElseGet(() ->
+                        ResponseEntity.status(HttpStatus.NOT_FOUND)
+                                .body("Course not found"));
+    }
+    @DeleteMapping("/{id}")
+    public ResponseEntity<String> deleteCourse(@PathVariable int id) {
+
+        if (service.deleteCourse(id)) {
+            return ResponseEntity.ok("Course deleted successfully");
+        } else {
+            return ResponseEntity
+                    .status(HttpStatus.NOT_FOUND)
+                    .body("Course not found");
+        }
+    }
+
+    @GetMapping("/search/{title}")
+    public ResponseEntity<List<Course>> searchCourse(@PathVariable String title) {
+        return ResponseEntity.ok(service.searchByTitle(title));
+    }
+}
+
+Course.java
+package com.klu.model;
+
+public class Course {
+
+    private int courseId;
+    private String title;
+    private String duration;
+    private double fee;
+
+    public Course() {
+    }
+
+    public Course(int courseId, String title, String duration, double fee) {
+        this.courseId = courseId;
+        this.title = title;
+        this.duration = duration;
+        this.fee = fee;
+    }
+
+    public int getCourseId() {
+        return courseId;
+    }
+
+    public void setCourseId(int courseId) {
+        this.courseId = courseId;
+    }
+
+    public String getTitle() {
+        return title;
+    }
+
+    public void setTitle(String title) {
+        this.title = title;
+    }
+
+    public String getDuration() {
+        return duration;
+    }
+
+    public void setDuration(String duration) {
+        this.duration = duration;
+    }
+
+    public double getFee() {
+        return fee;
+    }
+
+    public void setFee(double fee) {
+        this.fee = fee;
+    }
+}
+CourseService.java
+package com.klu.service;
+
+import com.klu.model.Course;
+import org.springframework.stereotype.Service;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+
+@Service
+public class CourseService {
+
+    private List<Course> courseList = new ArrayList<>();
+
+    
+    public Course addCourse(Course course) {
+        courseList.add(course);
+        return course;
+    }
+
+    
+    public List<Course> getAllCourses() {
+        return courseList;
+    }
+
+    
+    public Optional<Course> getCourseById(int id) {
+        return courseList.stream()
+                .filter(c -> c.getCourseId() == id)
+                .findFirst();
+    }
+
+    public Optional<Course> updateCourse(int id, Course updatedCourse) {
+        Optional<Course> existing = getCourseById(id);
+
+        existing.ifPresent(course -> {
+            course.setTitle(updatedCourse.getTitle());
+            course.setDuration(updatedCourse.getDuration());
+            course.setFee(updatedCourse.getFee());
+        });
+
+        return existing;
+    }
+
+  
+    public boolean deleteCourse(int id) {
+        return courseList.removeIf(c -> c.getCourseId() == id);
+    }
+
+    
+    public List<Course> searchByTitle(String title) {
+        return courseList.stream()
+                .filter(c -> c.getTitle().equalsIgnoreCase(title))
+                .toList();
+    }
+}
